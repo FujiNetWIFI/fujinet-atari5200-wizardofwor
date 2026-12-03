@@ -2,8 +2,8 @@
 -- transaction takes, by kind, from launch to completion, as a histogram;
 -- printed with the FINAL line.
 local P = {}
-local A = dofile(os.getenv("BB_EMU") .. "/a52.lua")
-local ST = 0x0244              -- PUMP_ST (STAT + $28)
+local A = dofile(os.getenv("WOW_EMU") .. "/a52.lua")
+local ST = 0x0328              -- PUMP_ST (STAT + $28)
 local names = { [1] = "W", [2] = "S", [3] = "R" }
 local cur, t0, hist = 0, 0, { W = {}, S = {}, R = {} }
 _G.__pst = A.prog:install_write_tap(ST, ST, "pst", function(off, data)

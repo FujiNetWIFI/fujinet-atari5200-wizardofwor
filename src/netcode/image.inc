@@ -7,8 +7,9 @@
 ; $0E00-$0EDB, the score line $3F00-$3F77; and ours that the sim reads: the
 ; clock, the RANDOM stand-in, the collision copies. The CRC covers those
 ; (CK_TOTAL bytes); a resync also carries the bitmap and the players and
-; missiles (the game draws into them and never redraws all of it), and the
-; host's parked main thread (STK, hooks.s).
+; missiles (the game draws into them and never redraws all of it), the
+; display's shadows, and the host's parked main thread: its stack page and
+; registers, which the guest takes at the rebase (resync.s).
 ; Never the netcode's cells, the shadows, nor the DLIs' or the display's.
 
         .segment "RODATA"
@@ -30,8 +31,15 @@ IMG_CK_END:
         .word   HOLD_A8, 2      ; (zero page, after the CRC part)
         .word   A8_NEW, 1
         .word   D3_PEND, 1
+        .word   COLL_PEND, 17   ; COLL_PEND, COLL_NEW
+        .word   $0005, 12       ; the display list, DMA, colours (shadows)
+        .word   $0206, 2        ; the DLIs' vector
         .word   $0980, $0280    ; missiles and players
         .word   $3500, $0A00    ; the bitmap and the status lines
+IMG_STK:
+        .word   $0100, $0100    ; the host's parked main: its stack page and
+IMG_CTX:
+        .word   PK_SP, 4        ;   PK_SP, A, X, Y (the guest stages both)
         .word   0, 0
         .segment "CODE"
 CK_TOTAL        = 1 + 7 + 1 + $7F + 2 + $BC + $40 + $DC + $78 + 3 + 16

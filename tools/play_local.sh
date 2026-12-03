@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # play_local.sh -- two playable consoles side by side on this machine: two
-# fujinet-pc copies (BoIP :19991 / :19992), the relay on :RIG_PORT (no Lobby
-# registration), and two MAME windows running build/bb_play.a52 (the
+# fujinet-pc copies (BoIP :19981 / :19982), the relay on :RIG_PORT (no Lobby
+# registration), and two MAME windows running build/wow_play.a52 (the
 # build, endpoint 127.0.0.1:RIG_PORT). Console 1 is PLAYERA, console 2
 # PLAYERB: wait in one, pick the other's name and press fire in the other.
 # MAME's controls: the stick on the arrow keys, fire Left Ctrl, top button
@@ -12,7 +12,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE"
 RIG="$HERE/build/play"
 FNPC_DIST="${FNPC_DIST:-$HOME/Workspace/fujinet-pc-rs232/build/dist}"
-RIG_PORT="${RIG_PORT:-9898}"
+RIG_PORT="${RIG_PORT:-9896}"
 mkdir -p "$RIG"
 for i in 1 2; do
     if [ ! -x "$RIG/fn$i/fujinet" ]; then
@@ -51,12 +51,12 @@ trap cleanup EXIT
 pids+=($!)
 ( cd "$RIG/fn2" && exec ./fujinet -c fnconfig.ini -s SD -u http://127.0.0.1:18094 ) > "$RIG/fn2.log" 2>&1 &
 pids+=($!)
-server/c/bb-relay --port "$RIG_PORT" > "$RIG/server.log" 2>&1 &
+server/c/wow-relay --port "$RIG_PORT" > "$RIG/server.log" 2>&1 &
 pids+=($!)
 sleep 2
-FUJINET_TCP=127.0.0.1:19991 emu/run.sh build/bb_play.a52 > "$RIG/c1.log" 2>&1 &
+FUJINET_TCP=127.0.0.1:19981 emu/run.sh build/wow_play.a52 > "$RIG/c1.log" 2>&1 &
 pids+=($!)
-FUJINET_TCP=127.0.0.1:19992 emu/run.sh build/bb_play.a52 > "$RIG/c2.log" 2>&1 &
+FUJINET_TCP=127.0.0.1:19982 emu/run.sh build/wow_play.a52 > "$RIG/c2.log" 2>&1 &
 c2=$!
 pids+=($c2)
 echo "play: two consoles up; close both windows (or ^C) to stop. Relay log: $RIG/server.log"

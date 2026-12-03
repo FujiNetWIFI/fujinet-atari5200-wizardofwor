@@ -51,6 +51,8 @@ VTRIGR          = $020C
 VBRKOP          = $020E
 BIOS_XITVBL     = $FCB2         ; pla tay pla tax pla rti (also the keypad exit)
 BIOS_IVBI       = $FCB8         ; the BIOS's immediate VBI (the game keeps it)
+BIOS_IRQ        = $FC03         ; the BIOS's IRQ dispatch
+BIOS_KEYI       = $FD02         ; the BIOS's keypad decoder (then VKYBDF)
 BIOS_FONT       = $F8           ; CHBASE page of the BIOS font
 
 ; ---------------------------------------------------------------- mailbox

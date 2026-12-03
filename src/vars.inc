@@ -99,10 +99,12 @@ COLL_NEW:       .res 1          ;   after a tick, not yet published
 WAIT_LINE:      .res 1          ; NET_PARK: VCOUNT main resumes at
 ZP_SAVEV:       .res 1          ; (spare)
 REBASE_REQ:     .res 1          ; the gate asks main to rebase (resync)
-PK_A:           .res 1          ; NET_PARK keeps main's registers
-PK_X:           .res 1
+PK_SP:          .res 1          ; NET_PARK: main's stack pointer there and
+PK_A:           .res 1          ;   its registers -- a resync carries these
+PK_X:           .res 1          ;   four, in this order (image.inc: CTX)
 PK_Y:           .res 1
 PK_T:           .res 1          ; TICKED when main parked
+CTX_BUF:        .res 4          ; guest: the host's PK_SP..PK_Y, received
 LATE_T:         .res 1          ; NET_PARK's line
 
         .segment "RT"           ; $0400-$05FF: never cleared
@@ -191,6 +193,10 @@ JIT_HI:         .res 1
 STALL_CNT:      .res 1
 
         .segment "TAILB"        ; $272B: spare for now
+
+        .segment "STKBUF"       ; $2800: guest, a resync's stack page
+
+STK_BUF:        .res 256        ;   (the host's, received; RS_REBASE)
 
         .segment "SES"          ; $3500: session only (the game clears it)
 UI_SCR:         .res 960        ; our text screen (40 x 24)

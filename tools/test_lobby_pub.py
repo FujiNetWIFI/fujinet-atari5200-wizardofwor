@@ -2,13 +2,13 @@
 """test_lobby_pub.py -- the relay's FujiNet Lobby registration, against a
 mock Lobby.
 
-Stands up a stdlib HTTP server in place of the Lobby, starts server/c/bb-relay
+Stands up a stdlib HTTP server in place of the Lobby, starts server/c/wow-relay
 pointed at it (keepalive shortened), and asserts the wire contract the real
 Lobby and the 5200 Lobby client depend on:
 
   0. that entry within the Lobby's limits (game 2-16 characters, URLs 64);
   1. a registration POST on startup carrying this game's production entry --
-     appkey 43 (0x2B), serverurl TCP://fujinet.online:9802/, platform
+     appkey 44 (0x2C), serverurl TCP://fujinet.online:9804/, platform
      "atari5200" (the 5200 Lobby client's filter), the TNFS image URL,
      maxplayers 2 -- byte-identical to json.dumps of the reference payload;
   2. an unprompted keepalive re-POST within the keepalive interval (the Lobby
@@ -29,14 +29,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-RELAY = REPO / "server" / "c" / "bb-relay"
+RELAY = REPO / "server" / "c" / "wow-relay"
 EXPECT = {
-    "game": "Ballblazer", "appkey": 43,
-    "server": "Ballblazer Netplay", "region": "us",
-    "serverurl": "TCP://fujinet.online:9802/", "status": "online",
+    "game": "Wizard of Wor", "appkey": 44,
+    "server": "Wizard of Wor Netplay", "region": "us",
+    "serverurl": "TCP://fujinet.online:9804/", "status": "online",
     "maxplayers": 2, "curplayers": 0,
     "clients": [{"platform": "atari5200",
-                 "url": "TNFS://apps.irata.online/ATARI-5200/FUJINET/Ballblazer.a52"}],
+                 "url": "TNFS://apps.irata.online/ATARI-5200/FUJINET/WizardOfWor.a52"}],
 }
 
 posts, bodies = [], []
@@ -97,7 +97,7 @@ def main():
         want = json.dumps(EXPECT).encode()
         if bodies[0] != want:
             sys.exit("lobby: FAIL -- registration body\n  got : %r\n  want: %r" % (bodies[0], want))
-        print("ok: registration, byte-identical to json.dumps (appkey 43, atari5200)")
+        print("ok: registration, byte-identical to json.dumps (appkey 44, atari5200)")
         n = len(posts)
         wait_for(lambda: len(posts) > n, 10, "a keepalive re-POST")
         assert posts[-1]["status"] == "online", posts[-1]

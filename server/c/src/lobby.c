@@ -207,7 +207,7 @@ static int http_post(const struct lobby *l, const char *body,
     rlen = snprintf(req, sizeof req,
         "POST %s HTTP/1.1\r\n"
         "Host: %s:%d\r\n"
-        "User-Agent: bb-relay/1.0\r\n"
+        "User-Agent: wow-relay/1.0\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
         "Content-Length: %zu\r\n"

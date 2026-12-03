@@ -4,58 +4,38 @@
 -- G.count() says how many there were.
 --
 --   store    any store into $4000-$BFFF: on the FujiNet cart it is a read,
---            and so a mailbox event or a bank switch
---   switch   a bank switch by code running in the cart: a read of
---            $BFD0-$BFDF, or of $BFE0-$BFFF with N mapped (the cart serves
---            $FF just after a switch). $BFC0-$BFCF switch nothing at 128K.
---   oldblk   game code reading the space the moved engine left in G
---            ($AEB3-$B9AD outside our segments)
---   ncore    with N mapped, a read of a byte where N differs from G by code
---            that is not ours: the DLIs, render prep or ANTIC would get
---            netcode bytes instead of the game's
+--            and so maybe a mailbox event
+--   arena    a read of $B000-$B7FF by anything but the netcode (the game's
+--            moved code and data must never land there), or of the hotspot
+--            pages $B500-$B7FF by anything but its MBOX segment
+--   claim    the game reading $BFE0-$BFE7 (its records moved to $7FDB)
 --   stack    the stack below GUARD_SP (default $0140)
 local G = {}
-local A = dofile(os.getenv("BB_EMU") .. "/a52.lua")
+local A = dofile(os.getenv("WOW_EMU") .. "/a52.lua")
 local prog, cpu = A.prog, A.cpu
-local st_pc, st_sp = cpu.state["CURPC"], cpu.state["SP"]
-local CUR_BANK = 0x0243
-local quiet = false
+local st_pc = cpu.state["CURPC"]
 local seen, n = {}, 0
 local splow = 0x1FF
 local spmin = tonumber(os.getenv("GUARD_SP") or "0x140")
 
-local img
-do
-  local f = assert(io.open(os.getenv("GUARD_IMG"), "rb"))
-  img = f:read("a"); f:close()
-end
-local function nbyte(a) return img:byte(a - 0x4000 + 1) end
-local function gbyte(a) return img:byte(3 * 0x8000 + a - 0x4000 + 1) end
-
--- our code: segment ranges from the map (run addresses), and the RAM stubs
-local ours = {}
+-- our code: segment ranges from the map
+local segs = {}
 do
   local on = false
   for line in io.lines(os.getenv("GUARD_MAP")) do
     if line:match("^Segment list:") then on = true
     elseif on then
       local name, s, e = line:match("^(%S+)%s+(%x%x%x%x%x%x)%s+(%x%x%x%x%x%x)")
-      if name then ours[#ours + 1] = { tonumber(s, 16), tonumber(e, 16), name }
-      elseif #ours > 0 and line:match("^%s*$") then break end
+      if name then segs[#segs + 1] = { tonumber(s, 16), tonumber(e, 16), name }
+      elseif #segs > 0 and line:match("^%s*$") then break end
     end
   end
 end
-local function is_ours(pc)
-  if pc < 0x4000 then return true end            -- RAM: the stubs, nothing else runs there
-  if pc >= 0xADB2 and pc <= 0xAEB2 then return true end  -- the triggers the moved engine calls back
-  for _, r in ipairs(ours) do
-    if pc >= r[1] and pc <= r[2] and r[3] ~= "RODATA" and r[3] ~= "UIDL" then return true end
+local function seg_of(pc)
+  for _, r in ipairs(segs) do
+    if pc >= r[1] and pc <= r[2] then return r[3] end
   end
-  return false
-end
-local diff = {}
-for a = 0x4000, 0xBFFF do
-  if nbyte(a) ~= gbyte(a) then diff[a] = true end
+  return nil
 end
 
 local function report(kind, pc, addr)
@@ -69,27 +49,18 @@ end
 _G.__gw = prog:install_write_tap(0x4000, 0xBFFF, "gw", function(off, data)
   report("store", st_pc.value, off)
 end)
-_G.__gr = prog:install_read_tap(0x4000, 0xBFFF, "gr", function(off)
-  if quiet then return end
+_G.__ga = prog:install_read_tap(0xB000, 0xB7FF, "ga", function(off)
   local pc = st_pc.value
-  quiet = true
-  local bank = prog:read_u8(CUR_BANK)
-  quiet = false
-  if off >= 0xBFC0 then
-    if pc >= 0x4000 and pc < 0xC000 and
-       ((off >= 0xBFD0 and off < 0xBFE0) or (off >= 0xBFE0 and bank == 0)) then
-      report("switch", pc, off)
-    end
-    return
+  local s = seg_of(pc)
+  if off >= 0xB500 then
+    if s ~= "MBOX" then report("arena", pc, off) end
+  elseif not s or s == "RODATA" or s == "UIDL" then
+    report("arena", pc, off)
   end
-  if off == pc + 1 or off == pc + 2 then return end  -- its own bytes, or a dummy
-  if bank == 0 then
-    if diff[off] and not is_ours(pc) then report("ncore", pc, off) end
-  else
-    if off >= 0xAEB3 and off <= 0xB9AD and not is_ours(pc) and pc >= 0x4000 then
-      report("oldblk", pc, off)
-    end
-  end
+end)
+_G.__gc = prog:install_read_tap(0xBFE0, 0xBFE7, "gc", function(off)
+  local pc = st_pc.value
+  if pc >= 0x4000 and pc < 0xC000 and not seg_of(pc) then report("claim", pc, off) end
 end)
 _G.__gs = prog:install_write_tap(0x0100, 0x01FF, "gs", function(off)
   if off < splow then splow = off end

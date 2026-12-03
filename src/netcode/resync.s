@@ -462,7 +462,8 @@ RS_AHEAD        = 48            ; R = T + this: past every INPUT in flight
         lda     ZP_T1
         cmp     RS_N
         bcc     @bad
-@inb:   ldy     #0
+@inb:   jsr     RS_STAGE        ; the host's main thread: staged, not live
+        ldy     #0
 :       lda     FRMBUF+4,y
         sta     (ZP_PTR),y
         iny
@@ -502,6 +503,32 @@ RS_AHEAD        = 48            ; R = T + this: past every INPUT in flight
         inc     DIAG_REJ
 @ok:    clc
         rts
+.endproc
+
+; RS_STAGE -- guest: a chunk aimed at the stack page or at PK_SP..PK_Y is
+; the host's parked main thread; it lands in STK_BUF / CTX_BUF instead (our
+; own main is running on that stack). Re-aims ZP_PTR.
+.proc RS_STAGE
+        lda     ZP_PTR+1
+        cmp     #$01
+        bne     :+
+        lda     #>STK_BUF
+        sta     ZP_PTR+1
+        rts
+:       cmp     #>PK_SP
+        bne     @out
+        lda     ZP_PTR
+        sec
+        sbc     #<PK_SP
+        cmp     #4
+        bcs     @out
+        clc
+        adc     #<CTX_BUF
+        sta     ZP_PTR
+        lda     #>CTX_BUF
+        adc     #0
+        sta     ZP_PTR+1
+@out:   rts
 .endproc
 
 ; ---------------------------------------------------------------------------
@@ -555,5 +582,28 @@ RS_AHEAD        = 48            ; R = T + this: past every INPUT in flight
         sta     HOLD_ACK
         sta     RS_ENDP
         sta     REBASE_REQ
+        lda     NET_ROLE
+        bne     @ctx
         rts
+        ; ---- guest: become the host's parked main thread. Its stack above
+        ; its SP and its registers came with the image; we never return
+        ; through our own frames: park again on its stack, where it waits.
+@ctx:   ldx     #$40            ; a scratch stack while the page is rewritten
+        txs
+        ldy     CTX_BUF         ; the host's SP
+:       iny
+        beq     :+
+        lda     STK_BUF,y
+        sta     $0100,y
+        jmp     :-
+:       lda     CTX_BUF+1
+        sta     PK_A
+        lda     CTX_BUF+2
+        sta     PK_X
+        lda     CTX_BUF+3
+        sta     PK_Y
+        ldx     CTX_BUF
+        stx     PK_SP
+        txs
+        jmp     NET_PARK::RESUME
 .endproc

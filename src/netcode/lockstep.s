@@ -608,7 +608,9 @@ NEUTRAL:
         beq     :+
         jsr     RS_PUSH_STEP
         jmp     @out
-:       jsr     RS_PENDING      ; host: start a push when one is wanted
+:       lda     PARKED          ; host: start a push when one is wanted,
+        beq     @out            ;   with main parked (its context goes too)
+        jsr     RS_PENDING
 @out:   rts
 .endproc
 

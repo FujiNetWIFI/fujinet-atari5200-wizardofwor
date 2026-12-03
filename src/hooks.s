@@ -50,6 +50,14 @@ MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
 :       sta     NET_ACTIVE,x    ; the STAT block
         dex
         bpl     :-
+        ; the BIOS's RAM vectors: with $BFFD = $FF it jumps here without
+        ; them (the game installs its own table, $82E6); the screens set
+        ; the rest (UI_INIT)
+        ldx     #VEC_N-1
+:       lda     BIOS_VECS,x
+        sta     $0200,x
+        dex
+        bpl     :-
         jsr     NET_SESSION
         ; ---- handover: the game's cold start
         sei
@@ -66,6 +74,14 @@ MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
         sta     GTIA_CONSOL
         jmp     G_COLD
 .endproc
+
+        .segment "RODATA"
+; VIMIRQ, VVBLKI, VVBLKD, VDSLST, VKYBDI, VKYBDF: the BIOS's own (as the
+; game's table at $82E6 has them, but the deferred VBI and the keypad's)
+BIOS_VECS:
+        .word   BIOS_IRQ, BIOS_IVBI, BIOS_XITVBL, BIOS_XITVBL, BIOS_KEYI, BIOS_XITVBL
+VEC_N = * - BIOS_VECS
+        .segment "CODE"
 
 ; NET_POST -- the game's cold start, after its RAM clear and its vectors
 ; ($8323: JSR $8C54 comes here). NMIs are off. The engine armed at tick 0,
@@ -86,7 +102,16 @@ MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
 :       lda     NET_ACTIVE
         bne     :+
         jmp     G_ROOTVBI       ; not armed yet: the game as it was
-:       jsr     COLL_CAPTURE    ; what the frame just drawn collided
+:       ldx     #3              ; main's pump may be mid-step: keep its
+:       lda     ZP_T1,x         ;   scratch for it
+        sta     GSAVE,x
+        dex
+        bpl     :-
+        lda     ZP_PTR
+        sta     ZPSAVE
+        lda     ZP_PTR+1
+        sta     ZPSAVE+1
+        jsr     COLL_CAPTURE    ; what the frame just drawn collided
         lda     #0
         sta     FR_SIM
 .ifdef NEG_PARK
@@ -140,9 +165,23 @@ MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
         sta     V_END
         jsr     NET_AFTER       ; the network side of tick T
         inc     TICKED          ; main may go (NET_PARK)
-        jmp     BIOS_XITVBL
+        jmp     VBI_OUT
 @drop:  jsr     DROP_DISPLAY
         jsr     NET_IDLE        ; the network side of a dropped frame
+        ; fall through
+.endproc
+
+; VBI_OUT -- main's scratch back, and out through the BIOS.
+.proc VBI_OUT
+        ldx     #3
+:       lda     GSAVE,x
+        sta     ZP_T1,x
+        dex
+        bpl     :-
+        lda     ZPSAVE
+        sta     ZP_PTR
+        lda     ZPSAVE+1
+        sta     ZP_PTR+1
         jmp     BIOS_XITVBL
 .endproc
 
@@ -377,22 +416,25 @@ MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
         sta     PK_A
         stx     PK_X
         sty     PK_Y
+        tsx
+        stx     PK_SP           ; (a resync takes main from here)
         lda     NET_ACTIVE
-        beq     @out
+        beq     pk_out
         cld
         jsr     LS_PARKED       ; the tick's epilogue that main owns
+RESUME:
         lda     TICKED
         sta     PK_T
         lda     #1
         sta     PARKED
-@spin:  lda     REBASE_REQ
+pk_spin:  lda     REBASE_REQ
         ora     RS_ENDP
         beq     :+
         jsr     RS_REBASE       ; a resync's rebase, between pump steps
 :       jsr     PUMP_STEP
         lda     TICKED
         cmp     PK_T
-        beq     @spin
+        beq     pk_spin
         ; ---- a tick ran: on at V_END + MAIN_PAD
         lda     V_END
         clc
@@ -402,16 +444,16 @@ MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
         sbc     #131
 :       sta     LATE_T
         jsr     ALIGN
-        bcc     @out
+        bcc     pk_out
         lda     LATE_T          ; (where: the line wanted, the line it was)
         sta     LATE_INFO
         lda     ANTIC_VCOUNT
         sta     LATE_INFO+1
         lda     MAIN_LATE
         cmp     #$FF
-        beq     @out
+        beq     pk_out
         inc     MAIN_LATE
-@out:   lda     PK_A
+pk_out:   lda     PK_A
         ldx     PK_X
         ldy     PK_Y
         rts

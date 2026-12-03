@@ -16,9 +16,9 @@ def console(n):
         st = {}
         for x in kv:
             k, v = x.split("=", 1)
-            if k in ("GUARD", "LAG", "ALAG"):
+            if k in ("GUARD", "LVL"):
                 st[k] = int(v)
-            elif k == "SCORE":
+            elif k == "LIVES":
                 st[k] = v
             else:
                 try:
@@ -36,8 +36,7 @@ def console(n):
     st["rate"] = [(float(t), int(tk), int(nf)) for t, tk, nf in
                   re.findall(r"^(?:STAT|FINAL) t=([\d.]+) tick=(\d+) NFR=(\d+)", s, re.M)]
     st["match_t"] = float(re.search(r"^MATCH t=([\d.]+)", s, re.M).group(1)) if st["match"] else None
-    st["opt"] = re.findall(r"^OPT tick (\d+) min/cur/droid0/droid1 (.*)$", s, re.M)
-    st["a1"] = re.findall(r"^A1 tick (\d+) (\w\w) score (\S+)$", s, re.M)
+    st["ph"] = re.findall(r"^PH tick (\d+) (.*)$", s, re.M)
     return st
 
 
@@ -59,7 +58,8 @@ print("rig: relay: %d match(es) %s, %d CRC mismatch(es), last ok: %s" % (
     len(matches), matches[:1], len(mism), oks[-1][1:] if oks else None))
 for n, c in (1, c1), (2, c2):
     keys = ("ACTIVE", "ROLE", "DROPPED", "WHY", "PSCR", "SLIP", "REJ", "TMO",
-            "ERR", "MIS", "RSY", "HLD", "STL", "LEAD", "POLL", "A1", "GUARD", "LAG", "ALAG")
+            "ERR", "MIS", "RSY", "HLD", "STL", "LEAD", "POLL", "LATE", "SLATE", "DPARK", "D3VBI",
+            "GUARD")
     print("rig: console %d: match=%s tick=%s %s" % (n, c["match"], c.get("tick"),
           " ".join("%s=%d" % (k, c[k]) for k in keys if k in c)))
     if "line" in c:
@@ -77,11 +77,11 @@ diag = lambda c: sum(c.get(k, 0) for k in ("SLIP", "REJ", "TMO", "ERR"))
 for n, c in (1, c1), (2, c2):
     if c.get("GUARD", -1) > 0:
         need(False, "console %d: the cart guard saw %d violations" % (n, c["GUARD"]))
-    if c.get("LAG", -1) > 0:
-        need(False, "console %d: %d CPU reads of the cart came back stale (CARTLAG)" % (n, c["LAG"]))
-    if c.get("ALAG", -1) > 0:
-        print("rig: console %d: %d ANTIC fetches came back stale (cosmetic, firmware before #2563)"
-              % (n, c["ALAG"]))
+    # the hooks' timing promises: main resumes on its line, the VBI's sim
+    # starts on its line (both hold the collisions to what was drawn)
+    if c.get("LATE", 0) or c.get("SLATE", 0):
+        print("rig: console %d: main resumed late %d times, the VBI's sim started late %d"
+              % (n, c.get("LATE", 0), c.get("SLATE", 0)))
 
 def rate(c, settle=20.0, tail=15.0):
     """ticks/s and dropped VBIs/min after the match has run `settle` s, up to
@@ -131,23 +131,20 @@ elif mode == "full":
         need(diag(c) == 0, "console %d diag counters nonzero" % n)
         need(c.get("MIS", 0) == 0 and c.get("RSY", 0) == 0, "console %d saw a CRC mismatch/resync" % n)
         need(c.get("DROPPED") == 0, "console %d dropped" % n)
-        over = [x for x in c["a1"] if x[1] == "08"]
-        need(over, "console %d never reached GAME OVER ($A1=08)" % n)
     need(not mism, "the relay saw %d CRC mismatches" % len(mism))
     need(len(common) >= 10 and not diff, "the SIM hashes disagree or are too few")
-    # from the game's init on (the first line is RAM before it ran)
-    o1 = [x for x in c1["opt"] if x[1].split()[0] != "00"]
-    o2 = [x for x in c2["opt"] if x[1].split()[0] != "00"]
-    print("rig: options on console 1: %s" % " | ".join("%s:%s" % x for x in o1))
-    need(o1 == o2, "the consoles' option changes differ (tick or value)")
-    need(all(x[1].split()[2:] == ["00", "00"] for x in o1), "a droid level other than human")
-    need(all(x[1].split()[1] == "02" for x in o1), "the options cursor left the game length")
-    need(o1 and o1[-1][1].split()[0] == "01", "the game length is not 1 minute")
-    ov1 = [x for x in c1["a1"] if x[1] == "08"]
-    ov2 = [x for x in c2["a1"] if x[1] == "08"]
-    if ov1 and ov2:
-        print("rig: GAME OVER at tick %s, %s / tick %s, %s" % (ov1[0][0], ov1[0][2], ov2[0][0], ov2[0][2]))
-        need(ov1[0] == ov2[0], "the consoles disagree on when or how the game ended")
+    def phases(c):
+        return [(int(t), p) for t, p in c["ph"]]
+    p1, p2 = phases(c1), phases(c2)
+    n = min(len(p1), len(p2))
+    need(n > 0 and p1[:n] == p2[:n], "the consoles' phase changes differ (tick or value)")
+    lv = max([int(p.split()[2]) for t, p in p1] or [0])
+    ba = {p.split()[4] for t, p in p1}
+    overs = [t for t, p in p1 if p.split()[6] == "1"]
+    print("rig: deepest dungeon %d, Worluk/Wizard %s, game over at %s" % (lv, sorted(ba), overs[:1]))
+    need(lv >= 2, "the game never left the first dungeon")
+    need("01" in ba and "02" in ba, "the Worluk and the Wizard never both came")
+    need(overs, "no GAME OVER")
 elif mode == "m4":
     need(c2["poke"] is not None, "console 2 never poked")
     need(len(mism) >= 1, "the relay never saw the injected mismatch")
@@ -157,8 +154,7 @@ elif mode == "m4":
         need(diag(c) == 0, "console %d diag counters nonzero" % n)
     gate = re.findall(r"GATE=(\w\w)", c1.get("line", ""))
     print("rig: host RS_GATE=%s (1 = pushed at a quiet phase, 2 = at the cap)" % (gate[0] if gate else "?"))
-    # Ballblazer redraws its field from the sim every frame: a push mid-play
-    # (at the cap) is as good as one at a quiet phase
+    # every gate is a quiet point here (main parked): the push goes at once
     need(gate and gate[0] in ("01", "02"), "the host never pushed")
     last_bad = int(mism[-1]) if mism else 0
     after = [t for t in common if t > last_bad + 64]

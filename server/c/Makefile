@@ -1,11 +1,11 @@
-# bb-relay -- the Ballblazer (Atari 5200) netplay relay, in C.
+# wow-relay -- the Wizard of Wor (Atari 5200) netplay relay, in C.
 CC       ?= cc
 CFLAGS   ?= -std=c11 -O2 -g -Wall -Wextra -Wshadow -Wvla -Wpointer-arith
 CPPFLAGS += -D_GNU_SOURCE
 LDLIBS   := -lpthread
 
-TARGET := bb-relay
-SRCS   := src/bb-relay.c src/lobby.c
+TARGET := wow-relay
+SRCS   := src/wow-relay.c src/lobby.c
 HDRS   := src/lobby.h
 
 .PHONY: all strict asan clean

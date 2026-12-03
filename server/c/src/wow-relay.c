@@ -1,10 +1,10 @@
-/* bb-relay -- the Ballblazer (Atari 5200) netplay relay.
+/* wow-relay -- the Wizard of Wor (Atari 5200) netplay relay.
  *
  * Vendored from the FujiNet Intellivision family's C relay
  * (fujinet-intv-soccer/server/c/src/intv-relay.c), whose protocol v1 -- HELLO,
  * LIST/LOBBY, JOIN by name, START, then INPUT/CRC/STATE/RESYNC forwarded
  * verbatim -- is the one the INTV and NES netplay ports speak. Changes here:
- * the defaults (port 9802, protocol 1, this game's Lobby entry), the Lobby
+ * the defaults (port 9804, protocol 1, this game's Lobby entry), the Lobby
  * platform as a flag (--lobby-platform, default atari5200), and a smaller
  * per-client transmit backlog. The relay does not look inside INPUT frames,
  * so this game's 6-byte INPUT payload needs nothing new.
@@ -170,7 +170,7 @@ static stats_t   stats;
 static stats_t   last_stats;
 static lobby_t  *lob;
 
-static int    g_port      = 9802;
+static int    g_port      = 9804;
 static int    g_delay     = DEFAULT_DELAY;
 static int    g_auto_go;
 static int    g_max_seats = 2;
@@ -1350,12 +1350,12 @@ static void on_signal(int sig)
 static void usage(FILE *f)
 {
     fprintf(f,
-"usage: bb-relay [options]\n"
-"  --port N                 listen port (default 9802)\n"
+"usage: wow-relay [options]\n"
+"  --port N                 listen port (default 9804)\n"
 "  --proto N                wire protocol: 2 = rooms/GO (Bowling, Soccer),\n"
 "                           1 = direct pairing (Baseball, Auto Racing, NFL\n"
 "                           Football, Armor Battle, Utopia, Frog Bog).\n"
-"                           Default 1 (Ballblazer).\n"
+"                           Default 1 (Wizard of Wor).\n"
 "  --max-seats N            room capacity, 2..%d (default 2; v1 is always 2)\n"
 "  --game-name S            game name for the FujiNet Lobby registration\n"
 "  --server-name S          server name for the FujiNet Lobby registration\n"
@@ -1380,14 +1380,14 @@ int main(int argc, char **argv)
      * so we POST plain HTTP -- no TLS to terminate, nothing to link.  The
      * Python's https://lobby.fujinet.online is the proxy in front of this. */
     const char *lobby_url    = "http://fujinet.online:8080";
-    const char *lobby_srvurl = "TCP://fujinet.online:9802/";
+    const char *lobby_srvurl = "TCP://fujinet.online:9804/";
     const char *lobby_cliurl =
-        "TNFS://apps.irata.online/ATARI-5200/FUJINET/Ballblazer.a52";
+        "TNFS://apps.irata.online/ATARI-5200/FUJINET/WizardOfWor.a52";
     const char *lobby_region = "us";
     const char *lobby_platform = "atari5200";
-    const char *game_name    = "Ballblazer";    /* the Lobby takes 2-16 */
-    const char *server_name  = "Ballblazer Netplay";
-    int    lobby_appkey    = 43;
+    const char *game_name    = "Wizard of Wor"; /* the Lobby takes 2-16 */
+    const char *server_name  = "Wizard of Wor Netplay";
+    int    lobby_appkey    = 44;
     int    lobby_enabled   = 0;
     double lobby_keepalive = 300.0;
     int    srv, one = 1;

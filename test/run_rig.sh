@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# run_rig.sh -- the Ballblazer two-player rig, headless and in real time, inside a
+# run_rig.sh -- the Wizard of Wor two-player rig, headless and in real time, inside a
 # network namespace of its own (unshare -rn): nothing reaches fujinet.online.
 #   2 x fujinet-pc-rs232 (isolated copies, BoIP :19971 / :19972)
-#   1 x bb-relay (:RIG_PORT, server/c)
+#   1 x wow-relay (:RIG_PORT, server/c)
 #   2 x MAME with the FujiNet cart: console 1 waits in the lobby, console 2
 #       auto-joins it; both play fuzz inputs generated per tick in-console
 # Console 1's fujinet-pc carries a username appkey (RIGONE) and the Lobby's
-# server-URL appkey (key 0x2B); its image's own endpoint is a dead port, so
+# server-URL appkey (key 0x2C); its image's own endpoint is a dead port, so
 # it can only get in through the handoff. Console 2 has neither: GUESTnn and
 # the build's endpoint.
 #
@@ -23,8 +23,8 @@
 #                    LOST"). Console 1 must show the notice and stay frozen.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-if [ -z "${BB_NETNS:-}" ]; then
-    exec unshare -rn env BB_NETNS=1 "$0" "$@"
+if [ -z "${WOW_NETNS:-}" ]; then
+    exec unshare -rn env WOW_NETNS=1 "$0" "$@"
 fi
 ip link set lo up
 # RIG_NETEM (e.g. "delay 25ms 4ms distribution normal"): an internet-like
@@ -34,22 +34,22 @@ ip link set lo up
 if [ -n "${RIG_NETEM:-}" ]; then
     tc qdisc add dev lo root handle 1: prio bands 4
     tc qdisc add dev lo parent 1:4 handle 40: netem ${RIG_NETEM}
-    tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip dport "${RIG_PORT:-9898}" 0xffff flowid 1:4
-    tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip sport "${RIG_PORT:-9898}" 0xffff flowid 1:4
+    tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip dport "${RIG_PORT:-9896}" 0xffff flowid 1:4
+    tc filter add dev lo parent 1: protocol ip prio 1 u32 match ip sport "${RIG_PORT:-9896}" 0xffff flowid 1:4
     echo "rig: netem on the relay's port: ${RIG_NETEM}"
 fi
 cd "$HERE"
 BUILD="$HERE/build"
 RIG="${RIG:-$BUILD/rig}"
 FNPC_DIST="${FNPC_DIST:-$HOME/Workspace/fujinet-pc-rs232/build/dist}"
-RIG_PORT="${RIG_PORT:-9898}"
+RIG_PORT="${RIG_PORT:-9896}"
 RIG_MODE="${RIG_MODE:-rig}"
 RIG_SECS="${RIG_SECS:-300}"
 LEAVE_SECS="${LEAVE_SECS:-60}"
 LEAVE_MODE="${LEAVE_MODE:-clean}"
-GAME_APPKEY="${GAME_APPKEY:-43}"
-IMG1="${IMG1:-$BUILD/bb_rig1.a52}"
-IMG2="${IMG2:-$BUILD/bb_rig2.a52}"
+GAME_APPKEY="${GAME_APPKEY:-44}"
+IMG1="${IMG1:-$BUILD/wow_rig1.a52}"
+IMG2="${IMG2:-$BUILD/wow_rig2.a52}"
 DELAY="${DELAY:-10}"
 mkdir -p "$RIG"
 rm -rf "$RIG"/*.log "$RIG"/*.out "$RIG"/snap1 "$RIG"/snap2
@@ -88,7 +88,7 @@ printf 'TCP://127.0.0.1:%s/' "$RIG_PORT" > "$RIG/fn1/SD/FujiNet/000101$(printf %
 FN1=$!
 ( cd "$RIG/fn2" && exec ./fujinet -c fnconfig.ini -s SD -u http://127.0.0.1:18072 ) > "$RIG/fn2.log" 2>&1 &
 FN2=$!
-server/c/bb-relay --port "$RIG_PORT" --delay "$DELAY" ${RELAY_ARGS:-} > "$RIG/server.log" 2>&1 &
+server/c/wow-relay --port "$RIG_PORT" --delay "$DELAY" ${RELAY_ARGS:-} > "$RIG/server.log" 2>&1 &
 SRV=$!
 C1=; C2=
 # SIGKILL all round: neither headless MAME nor fujinet-pc acts on SIGTERM
