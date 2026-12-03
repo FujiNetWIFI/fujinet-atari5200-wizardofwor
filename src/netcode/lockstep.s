@@ -40,7 +40,14 @@ RS_HOLD_TMO     = 20*60         ; frames held for a resync: lost
         jmp     @skip
 :       lda     RS_ENDP         ; guest: END is in, main rebases first
         bne     @skip
-        lda     CAP_DONE
+        lda     RS_PEND         ; host: a push is wanted -- main is parked
+        beq     :+              ;   here, so its context can go with it
+        lda     NET_ROLE
+        bne     :+
+        jsr     RS_PENDING
+        lda     RS_PUSHING
+        bne     @skip
+:       lda     CAP_DONE
         bne     :+
         jsr     LS_CAPTURE
         lda     CAP_DONE
@@ -605,12 +612,8 @@ NEUTRAL:
         beq     :+
         jsr     RS_SEND_ASK
 :       lda     RS_PUSHING
-        beq     :+
+        beq     @out
         jsr     RS_PUSH_STEP
-        jmp     @out
-:       lda     PARKED          ; host: start a push when one is wanted,
-        beq     @out            ;   with main parked (its context goes too)
-        jsr     RS_PENDING
 @out:   rts
 .endproc
 
@@ -925,6 +928,10 @@ FUZZ_FROM       = 400           ; the scripted start ends here
         rol     a
         eor     #1
         sta     ZP_T2
+.ifdef KEYTEST
+        jsr     LS_KEYTEST      ; the key-rules test: its script, no others
+        jmp     @nokey
+.endif
         ; a key now and then, held 6 ticks, from a table of 8 windows of
         ; 128 ticks (PAUSE comes twice in a row: paused, then not)
         lda     CAP_LO
@@ -985,11 +992,77 @@ FZ_TAB:
         .word   300, 306
         .byte   BTN_KEY | (BK_START << 3)
         .byte   $FF
+.ifdef KEYTEST
+; the key-rules test (make keys), after the scripted start: seat, from, to,
+; buttons. The guest's PAUSE twice (counts), its * and START and # (none
+; count), the host's PAUSE twice (counts), the host's * (quits to the
+; title), then the host's fire (starts again).
+FZ_KT:
+        .byte   1
+        .word   1000, 1006
+        .byte   BTN_KEY | (BK_PAUSE << 3)
+        .byte   1
+        .word   1200, 1206
+        .byte   BTN_KEY | (BK_PAUSE << 3)
+        .byte   1
+        .word   1400, 1406
+        .byte   BTN_KEY | (BK_STAR << 3)
+        .byte   1
+        .word   1500, 1506
+        .byte   BTN_KEY | (BK_START << 3)
+        .byte   1
+        .word   1600, 1606
+        .byte   BTN_KEY | (BK_HASH << 3)
+        .byte   1
+        .word   1650, 1656
+        .byte   BTN_KEY | (BK_RESET << 3)
+        .byte   0
+        .word   1700, 1706
+        .byte   BTN_KEY | (BK_PAUSE << 3)
+        .byte   0
+        .word   1900, 1906
+        .byte   BTN_KEY | (BK_PAUSE << 3)
+        .byte   0
+        .word   2100, 2106
+        .byte   BTN_KEY | (BK_STAR << 3)
+        .byte   $FF
+.endif
 ; the key windows, (tick >> 7) & 7: digits (nothing in play), and PAUSE
 ; twice in a row
 FZ_KEYS:
         .byte   $05, $09, $03, BK_PAUSE, BK_PAUSE, $07, $01, $06
         .segment "CODE"
+.endif
+
+.ifdef KEYTEST
+; LS_KEYTEST -- the key-rules script (FZ_KT) for seat ZP_T3 at tick CAP,
+; ORed into ZP_T2. Keeps Y; X is the fuzz stream's (restored by LS_FUZZ).
+.proc LS_KEYTEST
+        ldx     #0
+@e:     lda     FZ_KT,x
+        bmi     @out
+        cmp     ZP_T3
+        bne     @n
+        lda     CAP_LO
+        cmp     FZ_KT+1,x
+        lda     CAP_HI
+        sbc     FZ_KT+2,x
+        bcc     @n
+        lda     CAP_LO
+        cmp     FZ_KT+3,x
+        lda     CAP_HI
+        sbc     FZ_KT+4,x
+        bcs     @n
+        lda     ZP_T2
+        ora     FZ_KT+5,x
+        sta     ZP_T2
+@n:     txa
+        clc
+        adc     #6
+        tax
+        jmp     @e
+@out:   rts
+.endproc
 .endif
 
 .ifdef QUICKGAME

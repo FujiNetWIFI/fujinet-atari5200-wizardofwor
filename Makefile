@@ -39,7 +39,7 @@ SRCS := src/main.s src/hooks.s src/defs.inc src/vars.inc src/wow.cfg \
         tools/patches.py tools/relocmap.py tools/build_rom.py tools/check_patch.py \
         tools/checkrom.py tools/m6502dis.py
 
-.PHONY: all reloc mirror verify-org hook run-hook profile relay clean FORCE det lag \
+.PHONY: all reloc mirror verify-org hook run-hook profile relay clean FORCE det lag keys \
         rig lobby m4 peerleft fullgame play ladder wan
 all: $(BUILD)/wow_net.a52
 
@@ -92,6 +92,7 @@ $(eval $(call variant,wow_rig2,$(REP),-D BUILD_KIND=1 -D FUZZ=1 -D AUTO_JOIN=1 -
 $(eval $(call variant,wow_play,$(REP),-D BUILD_KIND=1))
 $(eval $(call variant,wow_full1,$(DEP),-D BUILD_KIND=1 -D FUZZ=1 -D QUICKGAME=1 -D GUEST_SEED=17))
 $(eval $(call variant,wow_full2,$(REP),-D BUILD_KIND=1 -D FUZZ=1 -D QUICKGAME=1 -D AUTO_JOIN=1 -D GUEST_SEED=34))
+$(eval $(call variant,wow_keys,$(EP),-D BUILD_KIND=2 -D SOLO_DELAY=2 -D FUZZ=1 -D KEYTEST=1))
 $(eval $(call variant,wow_lag0,$(EP),-D BUILD_KIND=2 -D SOLO_DELAY=0))
 $(eval $(call variant,wow_lag,$(EP),-D BUILD_KIND=2 -D SOLO_DELAY=14))
 $(eval $(call variant,wow_detA,$(EP),-D BUILD_KIND=2 -D FUZZ=1 -D TRACE=1 -D QUICKGAME=1))
@@ -146,6 +147,9 @@ det: $(BUILD)/wow_detA.a52 $(BUILD)/wow_detB.a52 $(BUILD)/wow_detNclk.a52 $(BUIL
 lag: $(BUILD)/wow_lag0.a52 $(BUILD)/wow_lag.a52
 	test/run_lag.sh
 
+keys: $(BUILD)/wow_keys.a52
+	test/run_keys.sh
+
 relay:
 	$(MAKE) -C server/c
 
@@ -173,7 +177,7 @@ fullgame: $(BUILD)/wow_full1.a52 $(BUILD)/wow_full2.a52 relay
 play: $(BUILD)/wow_play.a52 relay
 	RIG_PORT=$(RIG_PORT) tools/play_local.sh
 
-ladder: reloc mirror verify-org hook det lag lobby rig m4 peerleft fullgame
+ladder: reloc mirror verify-org hook det lag keys lobby rig m4 peerleft fullgame
 
 clean:
 	rm -rf $(BUILD)
