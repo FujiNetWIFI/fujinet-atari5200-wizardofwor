@@ -53,7 +53,7 @@ SOLO_DELAY = 2
         .include "ui/text.s"
 
         .export NET_BOOT, NET_POST, NET_DVBI, NET_KEY, NET_CONSOL, NET_D3, NET_D1
-        .export NET_HITCLR, RND_LDA, RND_LDY, RND_AND, RND_ADC
+        .export NET_HITCLR, NET_HITCLR_V, RND_LDA, RND_LDY, RND_AND, RND_ADC
         .export P_87D4, P_8960, P_FRAME, P_A093, P_AA67, P_A8C5, P_W26
         .export P_A394, P_A88D, P_A918
         .export SYN_CLKLO, SYN_CLKHI, SYN_POT, SYN_TRIG, SYN_TTRIG, SYN_COLL, NETP

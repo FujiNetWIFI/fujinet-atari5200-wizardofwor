@@ -292,40 +292,53 @@ VEC_N = * - BIOS_VECS
 .endproc
 
 ; COLL_CAPTURE -- at each VBI, before anything clears them: the collision
-; registers as the frame just drawn left them, if that frame followed a
-; tick (a dropped frame's drawing never counts). Latched aside: the game's
-; copy (SYN_COLL) changes only at a tick (COLL_PUBLISH), so main and the
-; CRC never see it move under them.
+; registers hold exactly the frame just drawn (every VBI clears them here).
+; If that frame followed a tick they are ORed into COLL_ACC, the game's
+; view since its own last HITCLR; a dropped frame's drawing never counts,
+; even while the game itself would let them pile up (paused, between
+; screens). The game reads SYN_COLL, which changes only at a tick
+; (COLL_PUBLISH): main and the CRC never see it move under them.
 .proc COLL_CAPTURE
         lda     FR_SIM
-        beq     @out
+        beq     @clr
         ldx     #15
 :       lda     GTIA_M0PF,x
-        sta     COLL_PEND,x
+        ora     COLL_ACC,x
+        sta     COLL_ACC,x
         dex
         bpl     :-
-        lda     #1
-        sta     COLL_NEW
-@out:   rts
+@clr:   sta     GTIA_HITCLR
+        rts
 .endproc
 
-; COLL_PUBLISH -- at a tick, before the game's VBI: the latest latch is what
-; the game reads.
+; COLL_PUBLISH -- at a tick, before the game's VBI: what the game reads.
 .proc COLL_PUBLISH
-        lda     COLL_NEW
-        beq     @out
         ldx     #15
-:       lda     COLL_PEND,x
+:       lda     COLL_ACC,x
         sta     SYN_COLL,x
         dex
         bpl     :-
-        lda     #0
-        sta     COLL_NEW
-@out:   rts
+        rts
 .endproc
 
-; NET_HITCLR -- the main thread's HITCLR (four sites): clear the hardware
-; and the copy the game reads. Keeps A, X, Y and the flags.
+; NET_HITCLR_V -- the play VBI's own HITCLR ($948A): the game's view
+; starts over. Keeps A and the flags (the VBI's exit follows).
+.proc NET_HITCLR_V
+        php
+        pha
+        sta     GTIA_HITCLR
+        lda     #0
+        ldx     #15
+:       sta     COLL_ACC,x
+        dex
+        bpl     :-
+        pla
+        plp
+        rts
+.endproc
+
+; NET_HITCLR -- the main thread's HITCLR (four sites): clear the hardware,
+; the game's view and the copy it reads. Keeps A, X, Y and the flags.
 .proc NET_HITCLR
         php
         pha
@@ -333,9 +346,9 @@ VEC_N = * - BIOS_VECS
         pha
         sta     GTIA_HITCLR
         lda     #0
-        sta     COLL_NEW        ; a latch from before it is stale
         ldx     #15
 :       sta     SYN_COLL,x
+        sta     COLL_ACC,x
         dex
         bpl     :-
         pla
@@ -418,6 +431,11 @@ VEC_N = * - BIOS_VECS
         sty     PK_Y
         tsx
         stx     PK_SP           ; (a resync takes main from here)
+        lda     $0101,x         ; (tests: where it parks)
+        sta     PARK_SITE
+        lda     $0102,x
+        sta     PARK_SITE+1
+        lda     PK_A
         lda     NET_ACTIVE
         beq     pk_out
         cld

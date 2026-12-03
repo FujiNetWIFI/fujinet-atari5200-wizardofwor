@@ -885,8 +885,8 @@ STR_JOINING:    .byte "JOINING", 0
 STR_BUSY:       .byte "ALREADY IN A GAME", 0
 STR_INGAME:     .byte "  IN GAME", 0
 STR_VS:         .byte "VS", 0
-STR_YOU1:       .byte "YOU ARE THE LEFT WORRIOR (HOST)", 0
-STR_YOU2:       .byte "YOU ARE THE RIGHT WORRIOR", 0
+STR_YOU1:       .byte "YOU ARE BLUE, ON THE LEFT (HOST)", 0
+STR_YOU2:       .byte "YOU ARE YELLOW, ON THE RIGHT", 0
 STR_PAD1:       .byte "PLAY WITH CONTROLLER 1", 0
 STR_MENUS:      .byte "HOST: * LIVES, START TO PLAY", 0
 STR_GUEST:      .byte "GUEST"

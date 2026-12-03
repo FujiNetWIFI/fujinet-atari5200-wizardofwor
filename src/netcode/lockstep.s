@@ -173,7 +173,6 @@ RS_HOLD_TMO     = 20*60         ; frames held for a resync: lost
         sta     D3_RUN
         sta     FR_SIM
         sta     A8_NEW
-        sta     COLL_NEW
         sta     MAIN_LATE
         sta     SIM_LATE
         sta     DROP_PARK
@@ -185,6 +184,7 @@ RS_HOLD_TMO     = 20*60         ; frames held for a resync: lost
         sta     HOLD_A9
         ldx     #15
 :       sta     SYN_COLL,x
+        sta     COLL_ACC,x
         dex
         bpl     :-
         lda     #$FF
@@ -945,7 +945,18 @@ FUZZ_FROM       = 400           ; the scripted start ends here
         and     #7
         tax
         lda     FZ_KEYS,x
-        asl     a
+        cmp     #BK_PAUSE       ; PAUSE: window 3 pauses, window 4 resumes,
+        bne     @key            ;   each only if it would (a press the game
+        txa                     ;   ignored, in an intro, would leave the
+        and     #1              ;   game paused 7 windows of 8)
+        ldx     G_PAUSED
+        beq     :+
+        ldx     #1
+:       stx     ZP_T1
+        cmp     ZP_T1
+        beq     @nokey
+        lda     #BK_PAUSE
+@key:   asl     a
         asl     a
         asl     a
         ora     #BTN_KEY
@@ -1094,6 +1105,11 @@ FZ_KEYS:
         bne     @out
         lda     $BA
         bne     @out
+        lda     $067F           ; only on the pass that takes the monster
+        beq     @out            ;   speed's $10 off again ($067F = 1): a last
+                                ;   kill on the other leaves $067D >= 6 while
+                                ;   main waits for the slots to free, and
+                                ;   DLI#3 then never frees them
         ldx     #0
 @s:     txa
         asl     a

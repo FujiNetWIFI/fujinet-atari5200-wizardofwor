@@ -94,8 +94,8 @@ SYN_TTRIG:      .res 2          ; TRIG0-1 for the title/high-score screens
 SYN_COLL:       .res 16         ; $C000-$C00F as the frame after a tick left
                                 ;   them (COLL_CAPTURE)
 A8_NEW:         .res 1          ; DLI#1 filled HOLD_A8/A9 in a sim frame
-COLL_PEND:      .res 16         ; the collisions latched at the last VBI
-COLL_NEW:       .res 1          ;   after a tick, not yet published
+COLL_ACC:       .res 16         ; the collisions of the frames drawn after a
+                                ;   tick since the game's last HITCLR
 WAIT_LINE:      .res 1          ; NET_PARK: VCOUNT main resumes at
 ZP_SAVEV:       .res 1          ; (spare)
 REBASE_REQ:     .res 1          ; the gate asks main to rebase (resync)

@@ -39,7 +39,7 @@ SRCS := src/main.s src/hooks.s src/defs.inc src/vars.inc src/wow.cfg \
         tools/patches.py tools/relocmap.py tools/build_rom.py tools/check_patch.py \
         tools/checkrom.py tools/m6502dis.py
 
-.PHONY: all reloc mirror verify-org hook run-hook profile relay clean FORCE det lag keys \
+.PHONY: all reloc mirror verify-org hook run-hook profile relay clean FORCE det lag keys shots \
         rig lobby m4 peerleft fullgame play ladder wan
 all: $(BUILD)/wow_net.a52
 
@@ -97,6 +97,8 @@ $(eval $(call variant,wow_lag0,$(EP),-D BUILD_KIND=2 -D SOLO_DELAY=0))
 $(eval $(call variant,wow_lag,$(EP),-D BUILD_KIND=2 -D SOLO_DELAY=14))
 $(eval $(call variant,wow_detA,$(EP),-D BUILD_KIND=2 -D FUZZ=1 -D TRACE=1 -D QUICKGAME=1))
 $(eval $(call variant,wow_detB,$(EP),-D BUILD_KIND=2 -D FUZZ=1 -D TRACE=1 -D QUICKGAME=1 -D STALL_N=9 -D JITTER=1))
+$(eval $(call variant,wow_detBj,$(EP),-D BUILD_KIND=2 -D FUZZ=1 -D TRACE=1 -D QUICKGAME=1 -D JITTER=1))
+$(eval $(call variant,wow_detBs,$(EP),-D BUILD_KIND=2 -D FUZZ=1 -D TRACE=1 -D QUICKGAME=1 -D STALL_N=9))
 # det-neg: each must fail the det gate. The game's own clock (the BIOS's
 # RTCLOK, which runs on in dropped frames); the interrupts' sim work while
 # main is not parked
@@ -173,6 +175,33 @@ fullgame: $(BUILD)/wow_full1.a52 $(BUILD)/wow_full2.a52 relay
 	RIG=$(BUILD)/rigfulla IMG1=$(abspath $(BUILD)/wow_full1.a52) IMG2=$(abspath $(BUILD)/wow_full2.a52) \
 	    RIG_SECS=600 RIG_MODE=full RIG_GUARD=1 SYSTEM=a5200a \
 	    RIG_PORT=$(RIG_PORT) GAME_APPKEY=$(GAME_APPKEY) test/run_rig.sh
+
+# the rig over an internet-like path to the relay (netem: about a 50 ms
+# round trip with jitter): both consoles must hold 60 ticks/s (WAN_MIN_RATE
+# after the first 20 s) with at most WAN_MAX_DROP dropped frames a minute.
+# WAN_DELAY is the input delay the relay hands out; FNPC_DIST picks the
+# fujinet-pc build (with or without fujinet-firmware #2568, TCP_NODELAY).
+# Needs sch_netem loaded (sudo modprobe sch_netem).
+WAN_NETEM    ?= delay 25ms 4ms distribution normal
+WAN_DELAY    ?= 10
+WAN_MIN_RATE ?= 59.5
+WAN_MAX_DROP ?= 1
+WAN_RIG      ?= $(BUILD)/rigwan
+wan: $(BUILD)/wow_rig1.a52 $(BUILD)/wow_rig2.a52 relay
+	RIG=$(abspath $(WAN_RIG)) RIG_MODE=rate RIG_SECS=180 RIG_NETEM="$(WAN_NETEM)" \
+	    DELAY=$(WAN_DELAY) WAN_MIN_RATE=$(WAN_MIN_RATE) WAN_MAX_DROP=$(WAN_MAX_DROP) \
+	    RIG_PORT=$(RIG_PORT) GAME_APPKEY=$(GAME_APPKEY) test/run_rig.sh
+
+# the README's screenshots (docs/screenshots from build/rigshot)
+shots: $(BUILD)/wow_rig1.a52 $(BUILD)/wow_rig2.a52 relay
+	RIG=$(abspath $(BUILD)/rigshot) RIG_MODE=peerleft LEAVE_MODE=clean RIG_SECS=150 LEAVE_SECS=100 \
+	    SHOT_SES=1 SHOT_TICKS=1500,3000,5000 RIG_PORT=$(RIG_PORT) GAME_APPKEY=$(GAME_APPKEY) test/run_rig.sh
+	mkdir -p docs/screenshots
+	cp $(BUILD)/rigshot/snap1/session3.png docs/screenshots/lobby.png
+	cp $(BUILD)/rigshot/snap2/session4.png docs/screenshots/matched.png
+	cp $(BUILD)/rigshot/snap1/shot03000.png docs/screenshots/host-tick3000.png
+	cp $(BUILD)/rigshot/snap2/shot03000.png docs/screenshots/guest-tick3000.png
+	cp $(BUILD)/rigshot/snap1/a5200/0000.png docs/screenshots/opponent-left.png
 
 play: $(BUILD)/wow_play.a52 relay
 	RIG_PORT=$(RIG_PORT) tools/play_local.sh

@@ -122,6 +122,7 @@ PATCHES = RTCLOK + COLL + PARK + [
     (0x9C11, 'AD 08 C0 85 A8 AD 09 C0 85 A9', '20 NET_D1 EA EA EA EA EA EA EA',
      'M0PL/M1PL -> HOLD_A8/A9'),
     # ---- the main thread's HITCLRs also clear the copy the game reads
+    (0x948A, '8D 1E C0', '20 NET_HITCLR_V', "the play VBI's HITCLR: its view starts over"),
     (0x8695, '8D 1E C0', '20 NET_HITCLR', 'dungeon setup'),
     (0xA545, '8D 1E C0', '20 NET_HITCLR', 'dungeon end'),
     (0xA8E8, '8D 1E C0', '20 NET_HITCLR', 'the Wizard comes'),

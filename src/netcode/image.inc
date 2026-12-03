@@ -31,7 +31,7 @@ IMG_CK_END:
         .word   HOLD_A8, 2      ; (zero page, after the CRC part)
         .word   A8_NEW, 1
         .word   D3_PEND, 1
-        .word   COLL_PEND, 17   ; COLL_PEND, COLL_NEW
+        .word   COLL_ACC, 16    ; the game's collisions so far
         .word   $0005, 12       ; the display list, DMA, colours (shadows)
         .word   $0206, 2        ; the DLIs' vector
         .word   $0980, $0280    ; missiles and players
