@@ -28,7 +28,7 @@ local NAMES = { "ACTIVE", "ROLE", "DROPPED", "WHY", "PSCR", "TLO", "THI", "SLIP"
   "WAITED", "DELAY", "WMLO", "WMHI", "CRCLO", "CRCHI", "MIS", "MODE", "SES",
   "POLL" }
 -- the hooks' counters, STAT + $27..
-local HOOKS = { [0x2D] = "LATE", [0x2E] = "DPARK", [0x2F] = "D3VBI", [0x30] = "SLATE" }
+local HOOKS = { [0x2D] = "LATE", [0x2E] = "DPARK", [0x2F] = "D3VBI", [0x30] = "SLATE", [0x2C] = "VEND", [0x33] = "LWANT", [0x34] = "LWAS" }
 
 local LBL = {}
 if os.getenv("RIG_LBL") then

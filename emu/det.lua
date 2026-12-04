@@ -18,7 +18,7 @@ _G.__dt = A.prog:install_write_tap(STAT + 0x1F, STAT + 0x1F, "trace", function(o
   n = n + 1
   if dump[tick] then
     local regs = { {0x19,1},{0x20,7},{0x7D,1},{0x81,0x7F},{0x27,2},{0x0600,0xBC},{0x06C0,0x40},
-                   {0x0E00,0xDC},{0x3F00,0x78},{0x0341,3},{0x0358,16} }
+                   {0x0E00,0xDC},{0x3F00,0x78},{0x0341,3} }
     for _, r in ipairs(regs) do
       for i = 0, r[2] - 1 do print(string.format("D %d %04X %02X", tick, r[1] + i, A.rd(r[1] + i))) end
     end

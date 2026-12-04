@@ -9,16 +9,17 @@
 ; dispatched here; anything the gate must act on between ticks is left in
 ; a flag or a slot it reads (INPUT: ring slot first, watermark after).
 ;
-; It runs inside an NMI, in the middle of anything: it saves the zero page
-; and scratch it borrows, and leaves the outbound queue's producer side and
-; the sim to the gate.
+; It runs in the main thread's park (NET_PARK), which the VBI interrupts:
+; the VBI keeps the scratch it shares. A step must stay short (MAIN_PAD):
+; at most PUMP_RMAX/PUMP_WMAX bytes and PARSE_MAX frames.
 
 PUMP_IDLE       = 0
 PUMP_WRITE      = 1
 PUMP_STATUS     = 2
 PUMP_READ       = 3
-PUMP_WMAX       = 48            ; bytes per WRITE
-PUMP_RMAX       = 48            ; bytes per READ
+PUMP_WMAX       = 32            ; bytes per WRITE  } a pump step must fit in
+PUMP_RMAX       = 32            ; bytes per READ   } main's MAIN_PAD (hooks.s)
+PARSE_MAX       = 2             ; frames dispatched per step
 
         .segment "PUMP"
 
@@ -192,6 +193,8 @@ PUMP_RMAX       = 48            ; bytes per READ
 ; PUMP_PARSE -- extract and dispatch every complete frame. A handler that
 ; returns C set leaves its frame (and all after it) for the next frame.
 .proc PUMP_PARSE
+        lda     #PARSE_MAX
+        sta     PT2
 @parse: lda     RX_WR
         sec
         sbc     RX_RD
@@ -281,6 +284,8 @@ PUMP_RMAX       = 48            ; bytes per READ
         bcs     @done           ; not now: it stays
         lda     PT1
         sta     RX_RD
+        dec     PT2             ; enough for one step: the rest next time
+        beq     @done
         jmp     @parse
 @slip:  lda     RX_RD
         clc

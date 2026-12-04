@@ -5,8 +5,11 @@
 ; the monster slots and variables $0600-$06FF (but $06BC-$06BF, DLI#1's
 ; snapshots nothing reads), the scores and the high-score table
 ; $0E00-$0EDB, the score line $3F00-$3F77; and ours that the sim reads: the
-; clock, the RANDOM stand-in, the collision copies. The CRC covers those
-; (CK_TOTAL bytes); a resync also carries the bitmap and the players and
+; clock and the RANDOM stand-in. The CRC covers those (CK_TOTAL bytes). Not
+; the collision copies: they are an input drawn from the picture, and a
+; bit the game never uses can differ for a frame (a bullet leaving its own
+; Worrior); whatever one does change lands in the cells above. A resync
+; also carries them, the bitmap and the players and
 ; missiles (the game draws into them and never redraws all of it), the
 ; display's shadows, and the host's parked main thread: its stack page and
 ; registers, which the guest takes at the rebase (resync.s).
@@ -26,8 +29,8 @@ IMG_TBL:
         .word   $0E00, $DC      ; scores, the blink line, high scores
         .word   $3F00, $78      ; the score line
         .word   RNG_LO, 3       ; RNG_LO, RNG_HI, RNDVAL
-        .word   SYN_COLL, 16
 IMG_CK_END:
+        .word   SYN_COLL, 16    ; (an input: what it changes is in the CRC)
         .word   HOLD_A8, 2      ; (zero page, after the CRC part)
         .word   A8_NEW, 1
         .word   D3_PEND, 1
@@ -42,7 +45,6 @@ IMG_CTX:
         .word   PK_SP, 4        ;   PK_SP, A, X, Y (the guest stages both)
         .word   0, 0
         .segment "CODE"
-CK_TOTAL        = 1 + 7 + 1 + $7F + 2 + $BC + $40 + $DC + $78 + 3 + 16
-IMG_TOTAL       = CK_TOTAL + 2 + 1 + 1 + $0280 + $0A00
+CK_TOTAL        = 1 + 7 + 1 + $7F + 2 + $BC + $40 + $DC + $78 + 3
 CK_STEP         = (CK_TOTAL + CK_SLICES - 1) / CK_SLICES
 RS_CHUNK        = 24            ; data bytes per STATE frame (len = n + 3)

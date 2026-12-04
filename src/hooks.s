@@ -27,7 +27,10 @@
 ; tick's record.
 
 V_SIM           = 4             ; VCOUNT the game's VBI starts at on a tick
-MAIN_PAD        = 16            ; VCOUNT from the VBI's end to main resuming
+MAIN_PAD        = 20            ; VCOUNT from the VBI's end to main resuming
+DLI_WIN_LO      = 62            ; VCOUNT: no pump step starts from here (a
+DLI_WIN_HI      = 89            ;   step can run ~13 counts) until DLI#3's
+                                ;   line (85) is past
 
         .segment "CODE"
 
@@ -445,12 +448,21 @@ RESUME:
         sta     PK_T
         lda     #1
         sta     PARKED
-pk_spin:  lda     REBASE_REQ
+pk_spin:
+        lda     ANTIC_VCOUNT    ; the DLIs' lines: wait out each line on
+        cmp     #DLI_WIN_LO     ;   WSYNC, so a DLI that lands while main
+        bcc     pk_pump         ;   is parked always enters at the same
+        cmp     #DLI_WIN_HI     ;   cycle (DLI#1 moves sprites mid-line,
+        bcs     pk_pump         ;   and collisions come from the picture)
+        sta     ANTIC_WSYNC
+        jmp     pk_chk
+pk_pump:
+        lda     REBASE_REQ
         ora     RS_ENDP
         beq     :+
         jsr     RS_REBASE       ; a resync's rebase, between pump steps
 :       jsr     PUMP_STEP
-        lda     TICKED
+pk_chk: lda     TICKED
         cmp     PK_T
         beq     pk_spin
         ; ---- a tick ran: on at V_END + MAIN_PAD

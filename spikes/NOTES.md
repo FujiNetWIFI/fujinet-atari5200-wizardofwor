@@ -74,6 +74,23 @@ free (`$A394`), the escape and bonus waits (`$A98C`, `$A9CA`, `$A9F5`, `$AA23`,
     resume line is part of the sim's input. MAIN_PAD 12 -> 16 counts.
 - det-neg: the BIOS's RTCLOK in place of the sim's diverges at tick 2; sim work with
   main not parked diverges at tick 0.
+- Stalls alone (no jitter) found the third collision bug: M0PL differed at a stall
+  tick, from frames piled up while the game skipped its HITCLR. Fixed by the
+  accumulator (PORTING §3).
+- 30,000 ticks (dungeon 5, the Worluk, the Wizard, 3 game overs, the high scores, 29
+  pauses): one transient tick, M0PL bit 2 (a bullet leaving its own Worrior, which P2
+  doubles), the first frame it shows; the game never reads that bit. The collision
+  copy left the CRC.
+- Then 3 ticks of `$0686` (the VBI's M1PF snapshot) at 16216: a DLI entering at a
+  different cycle depending on which pump instruction it interrupted. Parked main now
+  waits out VCOUNT 62-88 on WSYNC. 30,000 ticks: 0 differ.
+
+## The internet (`make wan`, netem 25 ± 4 ms each way on the relay's port, 180 s)
+
+| fujinet-pc | d | ticks/s | dropped frames/min |
+|---|---|---|---|
+| fujinet-firmware #2568 (worktree ~/Workspace/fn-wow-pcnd) | 10 | 59.88 | 0.5 |
+| before #2568 | 15 | 59.82 | 2.8 |
 
 ## The rig (two MAMEs, two fujinet-pc, the relay, d = 10, LAN)
 

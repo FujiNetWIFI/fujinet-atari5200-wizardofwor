@@ -29,7 +29,7 @@ Two-player Wizard of Wor (CBS Electronics, 1983) over the network. Each player s
 
 **Details:**
 - Your name comes from the Lobby's username (`GUESTnn` if there is none).
-- Input runs a fixed number of ticks behind, so both consoles see the same game: 10 ticks (1/6 s) by default. The relay sets it (`--delay`).
+- Input runs a fixed number of ticks behind, so both consoles see the same game: 15 ticks (1/4 s) on fujinet.online for now, 10 once the carts run fujinet-firmware #2568 (Nagle off on N: TCP). The relay sets it (`--delay`).
 - If the opponent leaves you see OPPONENT LEFT, or CONNECTION LOST if their connection dropped. Press RESET on the keypad for a new match.
 - With no FujiNet link or no server, the game says so and starts a local game with two controllers on this console.
 
@@ -51,7 +51,7 @@ Two-player Wizard of Wor (CBS Electronics, 1983) over the network. Each player s
 
 **Checks and recovery.** Every 64 ticks both consoles checksum their state. On a mismatch the host pushes its state to the guest, including where its main thread was waiting; both go on from there.
 
-**Patches.** `tools/patches.py` lists every byte changed in the original besides the relocation: 128 sites, all the same size as what they replace. Measurements and reasoning are in `PORTING.md` and `spikes/NOTES.md`.
+**Patches.** `tools/patches.py` lists every byte changed in the original besides the relocation: 129 sites, all the same size as what they replace. Measurements and reasoning are in `PORTING.md` and `spikes/NOTES.md`.
 
 ## Building
 

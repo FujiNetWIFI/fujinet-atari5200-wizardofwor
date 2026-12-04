@@ -156,6 +156,7 @@ ZP_T4:          .res 1
 ZPSAVE:         .res 2          ; the gate keeps ZP_PTR for what it interrupts
 GSAVE:          .res 4          ; and ZP_T1..T4
 PT1:            .res 1          ; the pump's own scratch
+PT2:            .res 1
 PSKIP:          .res 1          ; bytes still to drain of an unwanted frame
 PSAVE:          .res 6          ; the pump borrows ZP_T1..T4 and ZP_PTR
 PEER_CK_NEW:    .res 1          ; PEER_CK holds a CRC the gate has not seen
